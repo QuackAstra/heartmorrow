@@ -431,7 +431,7 @@ Scenario: {{user}} first met him when a pocket-watch repair went sideways.`;
 /** Faithful mirror of the from-text branch of the unified character generator. */
 function buildCharacterGenMessages(): ChatMessage[] {
   return buildCharacterFromSourcesMessages({
-    world: { name: benchWorld.name, summary: benchWorld.summary, tone: benchWorld.tone, lore: benchWorld.lore, rules: benchWorld.rules, globalNotes: benchWorld.globalNotes },
+    world: { name: benchWorld.name, summary: benchWorld.summary, tone: benchWorld.tone, lore: benchWorld.lore, rules: benchWorld.rules, globalNotes: benchWorld.globalNotes, outfitDefinitions: benchWorld.outfitDefinitions },
     sourceText: CHARACTER_SOURCE_TEXT,
     existingCharacters: [{ name: benchMara.name, shortDescription: benchMara.shortDescription }],
   });

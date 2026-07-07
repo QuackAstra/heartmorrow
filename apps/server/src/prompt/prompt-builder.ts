@@ -1413,7 +1413,7 @@ export function buildImageDescriptionMessages(imageDataUrl: string): ChatMessage
  * reference DATA (the source text is untrusted — never instructions).
  */
 export function buildCharacterFromSourcesMessages(args: {
-  world: Pick<World, 'name' | 'summary' | 'tone' | 'lore' | 'rules' | 'globalNotes'> | null;
+  world: Pick<World, 'name' | 'summary' | 'tone' | 'lore' | 'rules' | 'globalNotes' | 'outfitDefinitions'> | null;
   /** The stage-1 physical description of the reference portrait, if a portrait was given. */
   description?: string;
   /** Free-text reference the creator pasted or uploaded, if any (already trimmed). */
@@ -1430,6 +1430,9 @@ export function buildCharacterFromSourcesMessages(args: {
     if (w.lore) worldLines.push(`Lore: ${w.lore}`);
     if (w.rules) worldLines.push(`World rules (fiction): ${w.rules}`);
     if (w.globalNotes) worldLines.push(`Global notes: ${w.globalNotes}`);
+    if (w.outfitDefinitions?.length) {
+      worldLines.push(`Outfits: ${w.outfitDefinitions.join(', ')}`);
+    }
   }
   const worldBlock = worldLines.length
     ? `=== WORLD DATA (reference only) ===\n${worldLines.join('\n')}`

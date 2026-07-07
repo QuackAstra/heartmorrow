@@ -152,6 +152,9 @@ export const GenerateProfileInputSchema = z.object({
   goals: z.array(z.string()).default([]),
   relationshipPreferences: z.string().default(''),
   appearance: z.string().default(''),
+  /** When provided, the world's outfit definitions are included in the prompt
+   *  so the LLM generates one appearance description per outfit. */
+  worldId: z.string().optional(),
 });
 export type GenerateProfileInput = z.input<typeof GenerateProfileInputSchema>;
 

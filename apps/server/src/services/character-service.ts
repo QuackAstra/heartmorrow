@@ -712,6 +712,19 @@ export async function generateCharacterProfile(
 ): Promise<StructuredResult<ProfileGeneration>> {
   const data = GenerateProfileInputSchema.parse(input);
   const settings = getLlmSettings();
+
+  // If a worldId is provided, load the world's outfit definitions for context
+  let outfitBlock = '';
+  if (data.worldId) {
+    const world = worldsRepo.get(data.worldId);
+    if (world && world.outfitDefinitions.length > 0) {
+      outfitBlock =
+        '\nThis world supports the following outfits: ' +
+        world.outfitDefinitions.join(', ') +
+        '.\nFor each outfit, write a brief appearance description (1-2 sentences describing how the character looks in that outfit — clothes, style, vibe).\n';
+    }
+  }
+
   const messages: ChatMessage[] = [
     { role: 'system', content: resolvePrompt('PROFILE_GEN_GUARDRAILS') },
     {
@@ -728,6 +741,7 @@ export async function generateCharacterProfile(
         `Goals: ${data.goals.join(', ')}\n` +
         `Relationship preferences: ${data.relationshipPreferences}\n` +
         (data.appearance ? `Existing appearance notes: ${data.appearance}\n` : '') +
+        outfitBlock +
         '\nFlesh out their profile fields.',
     },
   ];

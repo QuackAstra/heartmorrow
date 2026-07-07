@@ -249,13 +249,13 @@
    viewports (421px wide at 320px). */
 .portrait.ce-portrait-img {
   width: 120px;
-  height: 120px;
+  max-height: 180px;
   font-size: 2rem;
 }
 /* Mobile single-column layout: compact chip. Placed AFTER the base rule —
    a media query adds no specificity, so put it earlier and the base wins. */
 @media (max-width: 800px) {
-  .portrait.ce-portrait-img { width: 64px; height: 64px; }
+  .portrait.ce-portrait-img { width: 64px; max-height: 96px; }
 }
 
 .ce-portrait-name {

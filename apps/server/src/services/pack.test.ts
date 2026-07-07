@@ -296,3 +296,84 @@ describe('rejecting bad input', () => {
     expect(() => importPack(buf, { targetWorldId: 'world_does_not_exist' })).toThrow();
   });
 });
+
+// --- outfit images in packs -------------------------------------------------
+
+describe('outfit images in packs', () => {
+  it('character export includes outfit images (portrait + expressions)', () => {
+    const w = createWorld({ name: 'OutfitWorld', outfitDefinitions: ['Casual'] });
+    const op = portrait('outfit-port');
+    const oe = portrait('outfit-expr');
+    const c = createCharacter({ worldId: w.id, name: 'Mira', age: 27, datingStats: STATS });
+    updateCharacter(c.id, {
+      outfits: {
+        Casual: { name: 'Casual', appearance: 'Casual look', portraitAssetId: op, expressionAssets: { happy: oe } },
+      },
+    });
+    const originalOp = readAssetFile(op).buffer;
+    const originalOe = readAssetFile(oe).buffer;
+
+    const res = importPack(exportCharacterPack([c.id]), {});
+    expect(res.assets).toBe(2); // outfit portrait + outfit expression
+
+    const imported = charactersRepo.get(res.characterIds[0]!)!;
+    expect(imported.outfits.Casual?.portraitAssetId).toBeTruthy();
+    expect(imported.outfits.Casual?.portraitAssetId).not.toBe(op);
+    expect(readAssetFile(imported.outfits.Casual!.portraitAssetId!).buffer.equals(originalOp)).toBe(true);
+    expect(readAssetFile(imported.outfits.Casual!.expressionAssets['happy']!).buffer.equals(originalOe)).toBe(true);
+  });
+
+  it('character export includes multiple outfits', () => {
+    const w = createWorld({ name: 'MultiOutfit', outfitDefinitions: ['Casual', 'Formal'] });
+    const op1 = portrait('casual-p');
+    const op2 = portrait('formal-p');
+    const c = createCharacter({ worldId: w.id, name: 'Dorian', age: 31, datingStats: STATS });
+    updateCharacter(c.id, {
+      outfits: {
+        Casual: { name: 'Casual', appearance: 'Casual', portraitAssetId: op1, expressionAssets: {} },
+        Formal: { name: 'Formal', appearance: 'Formal', portraitAssetId: op2, expressionAssets: {} },
+      },
+    });
+    const res = importPack(exportCharacterPack([c.id]), {});
+    expect(res.assets).toBe(2);
+    const imported = charactersRepo.get(res.characterIds[0]!)!;
+    expect(Object.keys(imported.outfits)).toEqual(['Casual', 'Formal']);
+  });
+
+  it('deduplicates if same asset used in multiple outfits', () => {
+    const w = createWorld({ name: 'Dedup', outfitDefinitions: ['A', 'B'] });
+    const shared = portrait('shared');
+    const c = createCharacter({ worldId: w.id, name: 'Echo', age: 25, datingStats: STATS });
+    updateCharacter(c.id, {
+      outfits: {
+        A: { name: 'A', appearance: '', portraitAssetId: shared, expressionAssets: {} },
+        B: { name: 'B', appearance: '', portraitAssetId: shared, expressionAssets: {} },
+      },
+    });
+    const res = importPack(exportCharacterPack([c.id]), {});
+    // Same asset referenced twice → only counted/imported once
+    expect(res.assets).toBe(1);
+  });
+
+  it('world export includes character outfit images', () => {
+    const w = createWorld({ name: 'WorldOutfit', outfitDefinitions: ['Casual'] });
+    const op = portrait('wp');
+    createCharacter({ worldId: w.id, name: 'Mira', age: 27, datingStats: STATS, outfits: { Casual: { name: 'Casual', appearance: '', portraitAssetId: op, expressionAssets: {} } } });
+    const res = importPack(exportWorldPack(w.id), {});
+    expect(res.assets).toBeGreaterThanOrEqual(1);
+    const nw = worldsRepo.get(res.worldIds[0]!)!;
+    const cast = charactersRepo.listByWorld(nw.id);
+    expect(cast.length).toBeGreaterThan(0);
+    expect(cast[0]!.outfits.Casual?.portraitAssetId).toBeTruthy();
+  });
+
+  it('character without outfits — existing behavior unchanged', () => {
+    const w = createWorld({ name: 'Plain' });
+    const pid = portrait('plain');
+    const c = createCharacter({ worldId: w.id, name: 'Simple', age: 25, datingStats: STATS, portraitAssetId: pid });
+    const res = importPack(exportCharacterPack([c.id]), {});
+    expect(res.assets).toBe(1); // just the portrait
+    const imported = charactersRepo.get(res.characterIds[0]!)!;
+    expect(imported.outfits).toEqual({});
+  });
+});

@@ -159,6 +159,10 @@ function collectCharacterAssetIds(chars: Character[], into = new Set<string>()):
   for (const c of chars) {
     if (c.portraitAssetId) into.add(c.portraitAssetId);
     for (const v of Object.values(c.expressionAssets)) if (v) into.add(v);
+    for (const outfit of Object.values(c.outfits)) {
+      if (outfit.portraitAssetId) into.add(outfit.portraitAssetId);
+      for (const v of Object.values(outfit.expressionAssets)) if (v) into.add(v);
+    }
   }
   return into;
 }
@@ -436,6 +440,20 @@ function importCharacterDefs(
       const mapped = mapId(assetId, assetIdMap);
       if (mapped) expressionAssets[label] = mapped;
     }
+    // Remap outfit image references too
+    const outfits: Record<string, import('@dsim/shared').OutfitState> = {};
+    for (const [outfitName, outfit] of Object.entries(src.outfits)) {
+      const remappedExprs: Record<string, string> = {};
+      for (const [label, aid] of Object.entries(outfit.expressionAssets)) {
+        const mapped = mapId(aid, assetIdMap);
+        if (mapped) remappedExprs[label] = mapped;
+      }
+      outfits[outfitName] = {
+        ...outfit,
+        portraitAssetId: mapId(outfit.portraitAssetId, assetIdMap),
+        expressionAssets: remappedExprs,
+      };
+    }
     const copy = CharacterSchema.parse({
       ...src,
       id: cloneId,
@@ -443,6 +461,7 @@ function importCharacterDefs(
       links: [],
       portraitAssetId: mapId(src.portraitAssetId, assetIdMap),
       expressionAssets,
+      outfits,
       createdAt: now,
       updatedAt: now,
     });

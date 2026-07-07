@@ -826,6 +826,16 @@
     "adding": "Adding…",
     "addNote": "Add note",
     "noNotes": "No notes yet.",
+    "outfitDefinitions": {
+      "head": "Outfit Definitions",
+      "hint": "Define the outfits available in this world. Characters can claim any subset.",
+      "addPlaceholder": "Add outfit...",
+      "empty": "No outfits defined yet",
+      "maxReached": "Maximum 20 outfits"
+    },
+    "outfitPreference": "Outfit preference",
+    "noPreference": "None",
+    "outfitPreferenceHint": "If set, characters who have this outfit will wear it at this venue.",
     "delete": "Delete"
   },
   "characterEditor": {

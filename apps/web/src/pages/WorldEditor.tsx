@@ -30,7 +30,7 @@ const SCOPES: WorldNoteScope[] = ['global', 'location', 'faction', 'lore', 'rule
 // updatedAt never make a freshly-loaded world look "unsaved".
 type EditableWorld = Pick<
   World,
-  'name' | 'summary' | 'tone' | 'globalNotes' | 'rules' | 'lore' | 'locations' | 'featureFlags' | 'gamblingConfig'
+  'name' | 'summary' | 'tone' | 'globalNotes' | 'rules' | 'lore' | 'locations' | 'featureFlags' | 'gamblingConfig' | 'outfitDefinitions'
 >;
 const editableWorld = (w: World): EditableWorld => ({
   name: w.name,
@@ -42,6 +42,7 @@ const editableWorld = (w: World): EditableWorld => ({
   locations: w.locations,
   featureFlags: w.featureFlags,
   gamblingConfig: w.gamblingConfig,
+  outfitDefinitions: w.outfitDefinitions,
 });
 
 export function WorldEditor() {
@@ -58,6 +59,7 @@ export function WorldEditor() {
   const [savedNote, setSavedNote] = useState<{ tone: ResultTone; seal: string; kicker: string; text: string }>();
   const [genPrompt, setGenPrompt] = useState('');
   const [genCount, setGenCount] = useState(4);
+  const [newOutfitName, setNewOutfitName] = useState('');
   const [generating, setGenerating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -176,6 +178,7 @@ export function WorldEditor() {
         locations: world.locations,
         featureFlags: world.featureFlags,
         gamblingConfig: world.gamblingConfig,
+        outfitDefinitions: world.outfitDefinitions,
       });
       setWorld(updated);
       setBaseline(updated); // saved → the world is clean again
@@ -216,6 +219,26 @@ export function WorldEditor() {
       'locations',
       (world?.locations ?? []).map((l, j) => (j === i ? { ...l, ...patch } : l)),
     );
+
+  const addOutfit = () => {
+    if (!world) return;
+    const name = newOutfitName.trim();
+    if (!name) return;
+    if (world.outfitDefinitions.length >= 20) return;
+    if (world.outfitDefinitions.includes(name)) return;
+    setField('outfitDefinitions', [...world.outfitDefinitions, name]);
+    setNewOutfitName('');
+  };
+
+  const removeOutfit = (index: number) => {
+    if (!world) return;
+    const removed = world.outfitDefinitions[index];
+    const nextDefs = world.outfitDefinitions.filter((_, i) => i !== index);
+    const nextLocs = world.locations.map((loc) =>
+      loc.outfitPreference === removed ? { ...loc, outfitPreference: null } : loc,
+    );
+    setWorld((w) => (w ? { ...w, outfitDefinitions: nextDefs, locations: nextLocs } : w));
+  };
 
   // Generate locations from the world's own lore + a free-form prompt. Drafts are
   // appended to the (unsaved) location list so they reuse the inline editor below;
@@ -447,6 +470,50 @@ export function WorldEditor() {
                 </div>
               </div>
 
+              {/* Outfit definitions card */}
+              <section className="we-section we-section-outfits">
+                <div className="card">
+                  <div className="creator-sec">
+                    <h2>{t('pages:worldEditor.outfitDefinitions.head')}</h2>
+                    <span className="trail" />
+                  </div>
+                  <p className="creator-note">{t('pages:worldEditor.outfitDefinitions.hint')}</p>
+
+                  <div className="we-outfit-add" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                    <input
+                      type="text"
+                      value={newOutfitName}
+                      onChange={(e) => setNewOutfitName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOutfit(); } }}
+                      placeholder={t('pages:worldEditor.outfitDefinitions.addPlaceholder')}
+                      style={{ flex: 1 }}
+                    />
+                    <button className="btn sm" onClick={addOutfit} disabled={!newOutfitName.trim() || (world?.outfitDefinitions.length ?? 0) >= 20}>
+                      {t('common:add')}
+                    </button>
+                  </div>
+
+                  {world && world.outfitDefinitions.length >= 20 && (
+                    <p style={{ color: 'var(--ember)', fontSize: '0.75rem', marginBottom: 8 }}>{t('pages:worldEditor.outfitDefinitions.maxReached')}</p>
+                  )}
+
+                  <div className="we-outfit-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {world?.outfitDefinitions.map((name, i) => (
+                      <div key={i} className="we-outfit-tag" style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', background: 'var(--ink-2)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-sm)' }}>
+                        <span style={{ fontSize: '0.8rem' }}>{name}</span>
+                        <button className="we-outfit-remove" onClick={() => removeOutfit(i)}
+                          style={{ border: 'none', background: 'none', color: 'var(--text-mute)', cursor: 'pointer', padding: '0 2px', fontSize: '0.8rem' }}>
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    {(!world?.outfitDefinitions.length) && (
+                      <p className="we-empty" style={{ color: 'var(--text-mute)', fontSize: '0.8rem' }}>{t('pages:worldEditor.outfitDefinitions.empty')}</p>
+                    )}
+                  </div>
+                </div>
+              </section>
+
               <div className="card">
                 <div className="creator-sec">
                   <span className="creator-index">03</span>
@@ -502,6 +569,7 @@ export function WorldEditor() {
                       location={loc}
                       onUpdate={(patch) => updateLocation(i, patch)}
                       onRemove={() => setField('locations', world.locations.filter((_, j) => j !== i))}
+                      outfitDefinitions={world.outfitDefinitions}
                     />
                   ))}
                 </div>
@@ -571,10 +639,12 @@ function LocationCard({
   location,
   onUpdate,
   onRemove,
+  outfitDefinitions,
 }: {
   location: Location;
   onUpdate: (patch: Partial<Location>) => void;
   onRemove: () => void;
+  outfitDefinitions: string[];
 }) {
   const { t } = useTranslation('pages');
   const [open, setOpen] = useState(false);
@@ -652,6 +722,19 @@ function LocationCard({
             />
             <small className="muted">{t('worldEditor.photoHint')}</small>
           </Field>
+          <div className="we-field">
+            <label>{t('worldEditor.outfitPreference')}</label>
+            <select
+              value={location.outfitPreference ?? ''}
+              onChange={(e) => onUpdate({ outfitPreference: e.target.value || null })}
+            >
+              <option value="">— {t('worldEditor.noPreference')} —</option>
+              {outfitDefinitions.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+            <p className="creator-note">{t('worldEditor.outfitPreferenceHint')}</p>
+          </div>
         </div>
       )}
     </div>

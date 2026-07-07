@@ -16,6 +16,7 @@ import { Shop } from './pages/Shop';
 import { Inventory } from './pages/Inventory';
 import { Minigames } from './pages/Minigames';
 import { Phone } from './pages/Phone';
+import { Gallery } from './pages/Gallery';
 import { Settings } from './pages/Settings';
 import { Help } from './pages/Help';
 import { Bench } from './pages/Bench';
@@ -185,6 +186,7 @@ export default function App() {
           <Route path="/shop" element={<Shop />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/minigames" element={<Minigames />} />
+          <Route path="/gallery" element={<Gallery />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/help" element={<Help />} />
           <Route path="/bench" element={<Bench />} />

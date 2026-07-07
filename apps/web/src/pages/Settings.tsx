@@ -376,6 +376,19 @@ export function Settings({ embedded = false }: { embedded?: boolean } = {}) {
       {savedNote && <Banner kind="ok">{savedNote}</Banner>}
 
       {!embedded && (
+        <Link to="/gallery" className="set-bench-card framed">
+          <div className="set-bench-mark" aria-hidden="true">
+            <Icon name="image" size={22} />
+          </div>
+          <div className="set-bench-body">
+            <div className="kicker">{t('settings.gallery.kicker')}</div>
+            <h2>{t('settings.gallery.head')}</h2>
+            <p>{t('settings.gallery.blurb')}</p>
+          </div>
+        </Link>
+      )}
+
+      {!embedded && (
         <Link to="/help" className="set-bench-card framed">
           <div className="set-bench-mark" aria-hidden="true">
             <Icon name="info" size={22} />

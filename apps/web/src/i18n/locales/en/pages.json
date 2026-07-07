@@ -984,6 +984,17 @@
     "outfitNoUnclaimed": "No unclaimed outfits",
     "outfitDeleteConfirm": "Remove outfit \"{name}\" and all its images?"
   },
+  "gallery": {
+    "title": "Image Gallery",
+    "search": "Search images...",
+    "characters": "Characters",
+    "locations": "Locations",
+    "orphaned": "Orphaned (unlinked)",
+    "emptyOrphaned": "(no images)",
+    "noCharacters": "(no characters with images)",
+    "noLocations": "(no location images)",
+    "deleteConfirm": "Delete this image?"
+  },
   "settings": {
     "head": {
       "kicker": "The control desk",
@@ -1252,6 +1263,11 @@
       "cancel": "Cancel",
       "enabling": "Enabling…",
       "enable": "Enable tragic outcomes"
+    },
+    "gallery": {
+      "kicker": "Media",
+      "head": "Image Gallery",
+      "blurb": "View and manage all images across characters and locations."
     },
     "advanced": {
       "kicker": "Advanced",

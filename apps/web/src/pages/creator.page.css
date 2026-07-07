@@ -713,3 +713,118 @@
   .draft-bar-actions { width: 100%; }
   .draft-bar-actions .btn:not(.draft-bar-x) { flex: 1; }
 }
+
+/* ===========================================================================
+   CharacterEditor — outfit tabs (.ce-outfit-*)
+   =========================================================================== */
+
+/* Outfit tabs */
+.ce-outfit-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.ce-outfit-tab {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--ink-2);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: all 0.1s;
+}
+.ce-outfit-tab.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.ce-outfit-tab-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.ce-outfit-tab-x {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-left: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--ink-2);
+  color: var(--text-mute);
+  cursor: pointer;
+  font-size: 0.7rem;
+}
+.ce-outfit-tab-x:hover { color: var(--ember); }
+.ce-outfit-claim-wrap { position: relative; }
+.ce-outfit-claim {
+  padding: 4px 10px;
+  border: 1px dashed var(--border-bright);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.ce-outfit-popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  z-index: 10;
+  min-width: 140px;
+  box-shadow: var(--shadow-lg);
+}
+.ce-outfit-popover-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.8rem;
+  border-radius: 4px;
+}
+.ce-outfit-popover-item:hover { background: var(--ink-2); }
+.ce-outfit-popover-empty {
+  display: block;
+  padding: 6px 10px;
+  color: var(--text-mute);
+  font-size: 0.75rem;
+}
+.ce-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+/* Confirmation dialog */
+.ce-confirm-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.ce-confirm-dialog {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 20px;
+  max-width: 360px;
+  width: 90%;
+}
+.ce-confirm-dialog p { margin: 0 0 16px; color: var(--text); }
+.ce-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }

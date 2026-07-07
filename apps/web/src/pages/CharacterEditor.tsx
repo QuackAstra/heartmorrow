@@ -92,6 +92,7 @@ interface Form {
   quirks: string[];
   portraitAssetId: string | null;
   expressionRows: Array<{ name: string; assetId: string | null }>;
+  outfits: Record<string, { name: string; appearance: string; portraitAssetId: string | null; expressionAssets: Record<string, string> }>;
 }
 
 const emptyForm: Form = {
@@ -129,6 +130,7 @@ const emptyForm: Form = {
   quirks: [],
   portraitAssetId: null,
   expressionRows: EXPRESSIONS.map((name) => ({ name, assetId: null })),
+  outfits: {},
 };
 
 // ---------------------------------------------------------------------------
@@ -155,7 +157,7 @@ export function CharacterEditor() {
   const isNew = !id;
   const nav = useNavigate();
   const location = useLocation();
-  const { reloadAssets, activeWorldId } = useAppData();
+  const { reloadAssets, activeWorldId, activeWorld } = useAppData();
 
   const [form, setForm] = useState<Form>(emptyForm);
   // The saved/initial snapshot the live form is diffed against for draft
@@ -177,6 +179,9 @@ export function CharacterEditor() {
   const [expressionsOpen, setExpressionsOpen] = useState(false);
   const [portraitModalOpen, setPortraitModalOpen] = useState(false);
   const [confirmDeleteExpr, setConfirmDeleteExpr] = useState<string | null>(null);
+  const [activeOutfit, setActiveOutfit] = useState<string | null>(null);
+  const [showClaimPopover, setShowClaimPopover] = useState(false);
+  const [confirmDeleteOutfit, setConfirmDeleteOutfit] = useState<string | null>(null);
   const [newMemory, setNewMemory] = useState({ text: '', importance: 3 });
   const [addingMemory, setAddingMemory] = useState(false);
   const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null);
@@ -267,6 +272,7 @@ export function CharacterEditor() {
           quirks: c.quirks,
           portraitAssetId: c.portraitAssetId,
           expressionRows: EXPRESSIONS.map((name) => ({ name, assetId: c.expressionAssets[name] ?? null })),
+          outfits: c.outfits,
         };
         setForm(loaded);
         setBaseline(loaded); // the saved record is the clean baseline for edits
@@ -322,6 +328,7 @@ export function CharacterEditor() {
       expressionAssets: Object.fromEntries(
         form.expressionRows.filter((r) => r.name.trim() && r.assetId).map((r) => [r.name.trim(), r.assetId as string]),
       ),
+      outfits: form.outfits,
     }),
     [form],
   );
@@ -756,152 +763,329 @@ export function CharacterEditor() {
                 </Field>
               </div>
 
-              <div className="card">
-                <div className="creator-sec">
-                  <span className="creator-index">02</span>
-                  <h2>{t('pages:characterEditor.secPortrait')}</h2>
-                  <span className="trail" />
-                </div>
-                <div className="ce-portrait-area" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                  <div className="portrait ce-portrait-img" style={{ cursor: 'pointer' }} onClick={() => setPortraitModalOpen(true)}>
-                    {form.portraitAssetId ? (
-                      <img src={assetUrl(form.portraitAssetId)} alt="" style={{ width: '100%', height: 'auto', display: 'block' }} />
-                    ) : (
-                      <span className="initials" style={{ padding: '1em 0' }}>☺</span>
+              {/* Outfit sub-tabs */}
+              <div className="ce-outfit-tabs">
+                <button
+                  className={`ce-outfit-tab${activeOutfit === null ? ' active' : ''}`}
+                  onClick={() => setActiveOutfit(null)}
+                >
+                  Default
+                </button>
+                {Object.keys(form.outfits).map((name) => (
+                  <div key={name} className="ce-outfit-tab-wrap">
+                    <button
+                      className={`ce-outfit-tab${activeOutfit === name ? ' active' : ''}`}
+                      onClick={() => setActiveOutfit(name)}
+                    >
+                      {name}
+                    </button>
+                    <button
+                      className="ce-outfit-tab-x"
+                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteOutfit(name); }}
+                      title={`Remove ${name}`}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {(activeWorld?.outfitDefinitions?.length ?? 0) > 0 && (
+                  <div className="ce-outfit-claim-wrap">
+                    <button className="ce-outfit-claim" onClick={() => setShowClaimPopover((o) => !o)}>
+                      + Claim
+                    </button>
+                    {showClaimPopover && (
+                      <div className="ce-outfit-popover">
+                        {activeWorld!.outfitDefinitions
+                          .filter((od) => !form.outfits[od])
+                          .map((od) => (
+                            <button
+                              key={od}
+                              className="ce-outfit-popover-item"
+                              onClick={() => {
+                                set('outfits', { ...form.outfits, [od]: { name: od, appearance: '', portraitAssetId: null, expressionAssets: {} } });
+                                setActiveOutfit(od);
+                                setShowClaimPopover(false);
+                              }}
+                            >
+                              {od}
+                            </button>
+                          ))}
+                        {activeWorld!.outfitDefinitions.filter((od) => !form.outfits[od]).length === 0 && (
+                          <span className="ce-outfit-popover-empty">No unclaimed outfits</span>
+                        )}
+                      </div>
                     )}
                   </div>
-                  <button className="btn sm" onClick={() => setPortraitModalOpen(true)}>
-                    {t('common:chooseImage')}
-                  </button>
-                </div>
-                {portraitModalOpen && (
-                  <PortraitModal
-                    characterId={id ?? ''}
-                    currentAssetId={form.portraitAssetId}
-                    onClose={() => setPortraitModalOpen(false)}
-                    onSaved={(asset) => { set('portraitAssetId', asset.id); setPortraitModalOpen(false); }}
-                  />
-                )}
-                <div className="ce-image-gen">
-                  <button className="btn sm primary" onClick={() => setGenOpen(true)}>
-                    <Icon name="generate" size={13} />
-                    {t('pages:characterEditor.generate')}
-                  </button>
-                  <p className="creator-note">{t('pages:characterEditor.portraitGenNote')}</p>
-                </div>
-                <div className="divider" />
-                <div
-                  className="creator-sec"
-                  style={{ cursor: 'pointer' }}
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={expressionsOpen}
-                  onClick={() => setExpressionsOpen((o) => !o)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setExpressionsOpen((o) => !o);
-                    }
-                  }}
-                >
-                  <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Icon name={expressionsOpen ? 'chevronDown' : 'chevronRight'} size={16} />
-                    {t('pages:characterEditor.expressions')}
-                    <span className="badge" style={{ marginLeft: 6 }}>
-                      {t('pages:characterEditor.expressionsSet', {
-                        count: form.expressionRows.filter((r) => r.assetId).length,
-                      })}
-                    </span>
-                  </h3>
-                  <span className="trail" />
-                </div>
-                {expressionsOpen && (
-                  <>
-                    <p className="creator-note">{t('pages:characterEditor.expressionsNote')}</p>
-                    <div className="ce-expression-grid">
-                      {form.expressionRows.map((row) => {
-                        const hasAsset = !!row.assetId;
-                        return (
-                          <div key={row.name} className="ce-expression-cell">
-                            <div className="ce-expression-thumb">
-                              {hasAsset ? (
-                                <img src={assetUrl(row.assetId!)} alt="" />
-                              ) : (
-                                <span className="placeholder">+</span>
-                              )}
-                            </div>
-                            <span className="ce-expression-label">{expressionLabel(row.name)}</span>
-                            {hasAsset && (
-                              <>
-                                {confirmDeleteExpr === row.name ? (
-                                  <div className="ce-expression-confirm" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexDirection: 'column' }}>
-                                    <span style={{ fontSize: '0.65rem', color: 'white' }}>Remove?</span>
-                                    <div style={{ display: 'flex', gap: 4 }}>
-                                      <button className="btn sm danger" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
-                                        onClick={() => {
-                                          const rows = [...form.expressionRows];
-                                          const idx = rows.findIndex((r) => r.name === row.name);
-                                          if (idx >= 0) { rows[idx] = { ...rows[idx]!, assetId: null }; set('expressionRows', rows); }
-                                          setConfirmDeleteExpr(null);
-                                        }}
-                                      >Yes</button>
-                                      <button className="btn sm" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
-                                        onClick={() => setConfirmDeleteExpr(null)}
-                                      >No</button>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <button className="ce-expression-delete" onClick={() => setConfirmDeleteExpr(row.name)}>✕</button>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {/* Batch upload button */}
-                    <div style={{ marginTop: 8 }}>
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/png,image/jpeg"
-                        id="batch-upload"
-                        style={{ display: 'none' }}
-                        onChange={async (e) => {
-                          const files = e.target.files;
-                          if (!files || !files.length) return;
-                          try {
-                            const assets = await api.uploadCharacterImages(id ?? '', Array.from(files));
-                            // Reload expression rows from the returned assets
-                            for (const asset of assets) {
-                              if (asset.type === 'portrait') {
-                                set('portraitAssetId', asset.id);
-                              } else if (asset.type === 'expression' && asset.characterId) {
-                                // The auto-sort already assigned it server-side; reload character data
-                              }
-                            }
-                            // Reload form from server
-                            if (id) {
-                              const fresh = await api.getCharacter(id);
-                              set('portraitAssetId', fresh.portraitAssetId);
-                              set('expressionRows', EXPRESSIONS.map((name) => ({ name, assetId: fresh.expressionAssets[name] ?? null })));
-                            }
-                          } catch (err) {
-                            console.error(err);
-                          }
-                          // Reset input
-                          e.target.value = '';
-                        }}
-                      />
-                      <label htmlFor="batch-upload" className="btn sm" style={{ cursor: 'pointer' }}>
-                        <Icon name="upload" size={13} />
-                        {' '}{t('pages:characterEditor.batchUpload')}
-                      </label>
-                      <p className="creator-note" style={{ marginTop: 4 }}>{t('pages:characterEditor.batchUploadHint')}</p>
-                    </div>
-                  </>
                 )}
               </div>
+
+              {/* Delete outfit confirmation dialog */}
+              {confirmDeleteOutfit && (
+                <div className="ce-confirm-overlay" onClick={() => setConfirmDeleteOutfit(null)}>
+                  <div className="ce-confirm-dialog" onClick={(e) => e.stopPropagation()}>
+                    <p>Remove outfit "{confirmDeleteOutfit}" and all its images?</p>
+                    <div className="ce-confirm-actions">
+                      <button className="btn sm" onClick={() => setConfirmDeleteOutfit(null)}>Cancel</button>
+                      <button className="btn sm danger" onClick={() => {
+                        const next = { ...form.outfits };
+                        delete next[confirmDeleteOutfit];
+                        set('outfits', next);
+                        if (activeOutfit === confirmDeleteOutfit) setActiveOutfit(null);
+                        setConfirmDeleteOutfit(null);
+                      }}>Remove</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeOutfit === null ? (
+                /* --- Default outfit portrait + expressions --- */
+                <div className="card">
+                  <div className="creator-sec">
+                    <span className="creator-index">02</span>
+                    <h2>{t('pages:characterEditor.secPortrait')}</h2>
+                    <span className="trail" />
+                  </div>
+                  <div className="ce-portrait-area" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                    <div className="portrait ce-portrait-img" style={{ cursor: 'pointer' }} onClick={() => setPortraitModalOpen(true)}>
+                      {form.portraitAssetId ? (
+                        <img src={assetUrl(form.portraitAssetId)} alt="" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                      ) : (
+                        <span className="initials" style={{ padding: '1em 0' }}>☺</span>
+                      )}
+                    </div>
+                    <button className="btn sm" onClick={() => setPortraitModalOpen(true)}>
+                      {t('common:chooseImage')}
+                    </button>
+                  </div>
+                  {portraitModalOpen && (
+                    <PortraitModal
+                      characterId={id ?? ''}
+                      currentAssetId={form.portraitAssetId}
+                      onClose={() => setPortraitModalOpen(false)}
+                      onSaved={(asset) => { set('portraitAssetId', asset.id); setPortraitModalOpen(false); }}
+                    />
+                  )}
+                  <div className="ce-image-gen">
+                    <button className="btn sm primary" onClick={() => setGenOpen(true)}>
+                      <Icon name="generate" size={13} />
+                      {t('pages:characterEditor.generate')}
+                    </button>
+                    <p className="creator-note">{t('pages:characterEditor.portraitGenNote')}</p>
+                  </div>
+                  <div className="divider" />
+                  <div
+                    className="creator-sec"
+                    style={{ cursor: 'pointer' }}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={expressionsOpen}
+                    onClick={() => setExpressionsOpen((o) => !o)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setExpressionsOpen((o) => !o);
+                      }
+                    }}
+                  >
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Icon name={expressionsOpen ? 'chevronDown' : 'chevronRight'} size={16} />
+                      {t('pages:characterEditor.expressions')}
+                      <span className="badge" style={{ marginLeft: 6 }}>
+                        {t('pages:characterEditor.expressionsSet', {
+                          count: form.expressionRows.filter((r) => r.assetId).length,
+                        })}
+                      </span>
+                    </h3>
+                    <span className="trail" />
+                  </div>
+                  {expressionsOpen && (
+                    <>
+                      <p className="creator-note">{t('pages:characterEditor.expressionsNote')}</p>
+                      <div className="ce-expression-grid">
+                        {form.expressionRows.map((row) => {
+                          const hasAsset = !!row.assetId;
+                          return (
+                            <div key={row.name} className="ce-expression-cell">
+                              <div className="ce-expression-thumb">
+                                {hasAsset ? (
+                                  <img src={assetUrl(row.assetId!)} alt="" />
+                                ) : (
+                                  <span className="placeholder">+</span>
+                                )}
+                              </div>
+                              <span className="ce-expression-label">{expressionLabel(row.name)}</span>
+                              {hasAsset && (
+                                <>
+                                  {confirmDeleteExpr === row.name ? (
+                                    <div className="ce-expression-confirm" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexDirection: 'column' }}>
+                                      <span style={{ fontSize: '0.65rem', color: 'white' }}>Remove?</span>
+                                      <div style={{ display: 'flex', gap: 4 }}>
+                                        <button className="btn sm danger" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                          onClick={() => {
+                                            const rows = [...form.expressionRows];
+                                            const idx = rows.findIndex((r) => r.name === row.name);
+                                            if (idx >= 0) { rows[idx] = { ...rows[idx]!, assetId: null }; set('expressionRows', rows); }
+                                            setConfirmDeleteExpr(null);
+                                          }}
+                                        >Yes</button>
+                                        <button className="btn sm" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                          onClick={() => setConfirmDeleteExpr(null)}
+                                        >No</button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <button className="ce-expression-delete" onClick={() => setConfirmDeleteExpr(row.name)}>✕</button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {/* Batch upload button */}
+                      <div style={{ marginTop: 8 }}>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/png,image/jpeg"
+                          id="batch-upload"
+                          style={{ display: 'none' }}
+                          onChange={async (e) => {
+                            const files = e.target.files;
+                            if (!files || !files.length) return;
+                            try {
+                              const assets = await api.uploadCharacterImages(id ?? '', Array.from(files));
+                              // Reload expression rows from the returned assets
+                              for (const asset of assets) {
+                                if (asset.type === 'portrait') {
+                                  set('portraitAssetId', asset.id);
+                                } else if (asset.type === 'expression' && asset.characterId) {
+                                  // The auto-sort already assigned it server-side; reload character data
+                                }
+                              }
+                              // Reload form from server
+                              if (id) {
+                                const fresh = await api.getCharacter(id);
+                                set('portraitAssetId', fresh.portraitAssetId);
+                                set('expressionRows', EXPRESSIONS.map((name) => ({ name, assetId: fresh.expressionAssets[name] ?? null })));
+                              }
+                            } catch (err) {
+                              console.error(err);
+                            }
+                            // Reset input
+                            e.target.value = '';
+                          }}
+                        />
+                        <label htmlFor="batch-upload" className="btn sm" style={{ cursor: 'pointer' }}>
+                          <Icon name="upload" size={13} />
+                          {' '}{t('pages:characterEditor.batchUpload')}
+                        </label>
+                        <p className="creator-note" style={{ marginTop: 4 }}>{t('pages:characterEditor.batchUploadHint')}</p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                /* --- Specific outfit --- */
+                <div className="card">
+                  <div className="creator-sec">
+                    <span className="creator-index">02</span>
+                    <h2>{activeOutfit}</h2>
+                    <span className="trail" />
+                  </div>
+
+                  {/* Outfit appearance textarea */}
+                  <div style={{ marginBottom: 16 }}>
+                    <label className="ce-label">{t('pages:characterEditor.outfitAppearance')}</label>
+                    <textarea
+                      value={form.outfits[activeOutfit]?.appearance ?? ''}
+                      onChange={(e) => set('outfits', { ...form.outfits, [activeOutfit]: { ...form.outfits[activeOutfit]!, appearance: e.target.value } })}
+                      placeholder="How they look in this outfit"
+                      rows={3}
+                    />
+                    <p className="creator-note">{t('pages:characterEditor.outfitAppearanceHint')}</p>
+                  </div>
+
+                  {/* Outfit portrait */}
+                  <div className="ce-portrait-area" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                    <div className="portrait ce-portrait-img" style={{ cursor: 'pointer' }} onClick={() => setPortraitModalOpen(true)}>
+                      {form.outfits[activeOutfit]?.portraitAssetId ? (
+                        <img src={assetUrl(form.outfits[activeOutfit]!.portraitAssetId!)} alt="" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                      ) : (
+                        <span className="initials" style={{ padding: '1em 0' }}>☺</span>
+                      )}
+                    </div>
+                    <button className="btn sm" onClick={() => setPortraitModalOpen(true)}>
+                      {t('common:chooseImage')}
+                    </button>
+                  </div>
+                  {portraitModalOpen && (
+                    <PortraitModal
+                      characterId={id ?? ''}
+                      currentAssetId={form.outfits[activeOutfit]?.portraitAssetId ?? null}
+                      onClose={() => setPortraitModalOpen(false)}
+                      onSaved={(asset) => {
+                        set('outfits', { ...form.outfits, [activeOutfit!]: { ...form.outfits[activeOutfit!]!, portraitAssetId: asset.id } });
+                        setPortraitModalOpen(false);
+                      }}
+                    />
+                  )}
+
+                  {/* Outfit expression grid */}
+                  <div className="divider" />
+                  <div className="creator-sec" style={{ cursor: 'pointer' }} role="button" tabIndex={0}
+                    aria-expanded={expressionsOpen}
+                    onClick={() => setExpressionsOpen((o) => !o)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpressionsOpen((o) => !o); }}}>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Icon name={expressionsOpen ? 'chevronDown' : 'chevronRight'} size={16} />
+                      {t('pages:characterEditor.expressions')}
+                    </h3>
+                    <span className="trail" />
+                  </div>
+                  {expressionsOpen && (
+                    <>
+                      <p className="creator-note">{t('pages:characterEditor.expressionsNote')}</p>
+                      <div className="ce-expression-grid">
+                        {EXPRESSIONS.map((exprName) => {
+                          const exprAssetId = form.outfits[activeOutfit]?.expressionAssets[exprName] ?? null;
+                          return (
+                            <div key={exprName} className="ce-expression-cell">
+                              <div className="ce-expression-thumb">
+                                {exprAssetId ? <img src={assetUrl(exprAssetId)} alt="" /> : <span className="placeholder">+</span>}
+                              </div>
+                              <span className="ce-expression-label">{expressionLabel(exprName)}</span>
+                              {exprAssetId && (
+                                <>
+                                  {confirmDeleteExpr === `outfit:${activeOutfit}:${exprName}` ? (
+                                    <div className="ce-expression-confirm" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexDirection: 'column' }}>
+                                      <span style={{ fontSize: '0.65rem', color: 'white' }}>Remove?</span>
+                                      <div style={{ display: 'flex', gap: 4 }}>
+                                        <button className="btn sm danger" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                          onClick={() => {
+                                            const nextExprs = { ...form.outfits[activeOutfit!]!.expressionAssets };
+                                            delete nextExprs[exprName];
+                                            set('outfits', { ...form.outfits, [activeOutfit!]: { ...form.outfits[activeOutfit!]!, expressionAssets: nextExprs } });
+                                            setConfirmDeleteExpr(null);
+                                          }}>Yes</button>
+                                        <button className="btn sm" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                          onClick={() => setConfirmDeleteExpr(null)}>No</button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <button className="ce-expression-delete" onClick={() => setConfirmDeleteExpr(`outfit:${activeOutfit}:${exprName}`)}>✕</button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

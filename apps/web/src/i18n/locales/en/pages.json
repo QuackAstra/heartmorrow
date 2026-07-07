@@ -967,7 +967,12 @@
     "savedKicker": "Saved",
     "genKicker": "Generated",
     "characterGenFailed": "Generation failed: {error}",
-    "untitledCharacter": "Untitled character"
+    "untitledCharacter": "Untitled character",
+    "outfitAppearance": "Outfit appearance",
+    "outfitAppearanceHint": "Describe the clothes, style, and vibe of this outfit.",
+    "outfitClaim": "Claim",
+    "outfitNoUnclaimed": "No unclaimed outfits",
+    "outfitDeleteConfirm": "Remove outfit \"{name}\" and all its images?"
   },
   "settings": {
     "head": {

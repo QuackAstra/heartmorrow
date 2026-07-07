@@ -26,7 +26,6 @@ import {
   type Sexuality,
   type World,
 } from '@dsim/shared';
-import { api } from '../lib/api';
 import { errorMessage } from '../lib/hooks';
 import { useAppData } from '../state/app-context';
 import {
@@ -47,10 +46,11 @@ import { ResultCard, type ResultTone } from '../components/ResultCard';
 import { DraftRestoreBar, UnsavedPill } from '../components/DraftBar';
 import { useDraft } from '../lib/useDraft';
 import { draftKey, NEW_CHAR_SCOPE } from '../lib/drafts';
-import { AssetPicker } from '../components/AssetPicker';
 import { RelationshipBars } from '../components/StatBars';
 import { Portrait } from '../components/Portrait';
+import { PortraitModal } from '../components/PortraitModal';
 import { Icon } from '../components/Icon';
+import { api, assetUrl } from '../lib/api';
 import './creator.page.css';
 
 // ---------------------------------------------------------------------------
@@ -175,6 +175,8 @@ export function CharacterEditor() {
   const [preview, setPreview] = useState<string>();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [expressionsOpen, setExpressionsOpen] = useState(false);
+  const [portraitModalOpen, setPortraitModalOpen] = useState(false);
+  const [confirmDeleteExpr, setConfirmDeleteExpr] = useState<string | null>(null);
   const [newMemory, setNewMemory] = useState({ text: '', importance: 3 });
   const [addingMemory, setAddingMemory] = useState(false);
   const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null);
@@ -760,7 +762,26 @@ export function CharacterEditor() {
                   <h2>{t('pages:characterEditor.secPortrait')}</h2>
                   <span className="trail" />
                 </div>
-                <AssetPicker value={form.portraitAssetId} onChange={(v) => set('portraitAssetId', v)} />
+                <div className="ce-portrait-area" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                  <div className="portrait ce-portrait-img" style={{ cursor: 'pointer' }} onClick={() => setPortraitModalOpen(true)}>
+                    {form.portraitAssetId ? (
+                      <img src={assetUrl(form.portraitAssetId)} alt="" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                    ) : (
+                      <span className="initials" style={{ padding: '1em 0' }}>☺</span>
+                    )}
+                  </div>
+                  <button className="btn sm" onClick={() => setPortraitModalOpen(true)}>
+                    {t('common:chooseImage')}
+                  </button>
+                </div>
+                {portraitModalOpen && (
+                  <PortraitModal
+                    characterId={id ?? ''}
+                    currentAssetId={form.portraitAssetId}
+                    onClose={() => setPortraitModalOpen(false)}
+                    onSaved={(asset) => { set('portraitAssetId', asset.id); setPortraitModalOpen(false); }}
+                  />
+                )}
                 <div className="ce-image-gen">
                   <button className="btn sm primary" onClick={() => setGenOpen(true)}>
                     <Icon name="generate" size={13} />
@@ -797,35 +818,87 @@ export function CharacterEditor() {
                 {expressionsOpen && (
                   <>
                     <p className="creator-note">{t('pages:characterEditor.expressionsNote')}</p>
-                    {form.expressionRows.map((row, i) => (
-                  <div key={row.name} className="creator-subcard stack">
-                    <div className="row">
-                      <strong className="flex-fill">{expressionLabel(row.name)}</strong>
-                      {row.assetId && (
-                        <button
-                          className="btn sm danger"
-                          onClick={() => {
-                            const rows = [...form.expressionRows];
-                            rows[i] = { ...rows[i]!, assetId: null };
-                            set('expressionRows', rows);
-                          }}
-                        >
-                          <Icon name="trash" size={13} />
-                          {t('pages:characterEditor.clear')}
-                        </button>
-                      )}
+                    <div className="ce-expression-grid">
+                      {form.expressionRows.map((row) => {
+                        const hasAsset = !!row.assetId;
+                        return (
+                          <div key={row.name} className="ce-expression-cell">
+                            <div className="ce-expression-thumb">
+                              {hasAsset ? (
+                                <img src={assetUrl(row.assetId!)} alt="" />
+                              ) : (
+                                <span className="placeholder">+</span>
+                              )}
+                            </div>
+                            <span className="ce-expression-label">{expressionLabel(row.name)}</span>
+                            {hasAsset && (
+                              <>
+                                {confirmDeleteExpr === row.name ? (
+                                  <div className="ce-expression-confirm" style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexDirection: 'column' }}>
+                                    <span style={{ fontSize: '0.65rem', color: 'white' }}>Remove?</span>
+                                    <div style={{ display: 'flex', gap: 4 }}>
+                                      <button className="btn sm danger" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                        onClick={() => {
+                                          const rows = [...form.expressionRows];
+                                          const idx = rows.findIndex((r) => r.name === row.name);
+                                          if (idx >= 0) { rows[idx] = { ...rows[idx]!, assetId: null }; set('expressionRows', rows); }
+                                          setConfirmDeleteExpr(null);
+                                        }}
+                                      >Yes</button>
+                                      <button className="btn sm" style={{ fontSize: '0.6rem', padding: '2px 6px' }}
+                                        onClick={() => setConfirmDeleteExpr(null)}
+                                      >No</button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button className="ce-expression-delete" onClick={() => setConfirmDeleteExpr(row.name)}>✕</button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                    <AssetPicker
-                      value={row.assetId}
-                      uploadType="expression"
-                      onChange={(v) => {
-                        const rows = [...form.expressionRows];
-                        rows[i] = { ...rows[i]!, assetId: v };
-                        set('expressionRows', rows);
-                      }}
-                    />
-                  </div>
-                    ))}
+                    {/* Batch upload button */}
+                    <div style={{ marginTop: 8 }}>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/png,image/jpeg"
+                        id="batch-upload"
+                        style={{ display: 'none' }}
+                        onChange={async (e) => {
+                          const files = e.target.files;
+                          if (!files || !files.length) return;
+                          try {
+                            const assets = await api.uploadCharacterImages(id ?? '', Array.from(files));
+                            // Reload expression rows from the returned assets
+                            for (const asset of assets) {
+                              if (asset.type === 'portrait') {
+                                set('portraitAssetId', asset.id);
+                              } else if (asset.type === 'expression' && asset.characterId) {
+                                // The auto-sort already assigned it server-side; reload character data
+                              }
+                            }
+                            // Reload form from server
+                            if (id) {
+                              const fresh = await api.getCharacter(id);
+                              set('portraitAssetId', fresh.portraitAssetId);
+                              set('expressionRows', EXPRESSIONS.map((name) => ({ name, assetId: fresh.expressionAssets[name] ?? null })));
+                            }
+                          } catch (err) {
+                            console.error(err);
+                          }
+                          // Reset input
+                          e.target.value = '';
+                        }}
+                      />
+                      <label htmlFor="batch-upload" className="btn sm" style={{ cursor: 'pointer' }}>
+                        <Icon name="upload" size={13} />
+                        {' '}{t('pages:characterEditor.batchUpload')}
+                      </label>
+                      <p className="creator-note" style={{ marginTop: 4 }}>{t('pages:characterEditor.batchUploadHint')}</p>
+                    </div>
                   </>
                 )}
               </div>
@@ -1302,7 +1375,18 @@ export function CharacterEditor() {
 
           <div className="stack" style={{ gap: 14 }}>
             <Field label={t('pages:characterEditor.genPortrait')} hint={t('pages:characterEditor.genPortraitHint')}>
-              <AssetPicker value={form.portraitAssetId} onChange={(v) => set('portraitAssetId', v)} />
+              <div className="ce-portrait-area" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                <div className="portrait ce-portrait-img" style={{ cursor: 'pointer' }} onClick={() => setPortraitModalOpen(true)}>
+                  {form.portraitAssetId ? (
+                    <img src={assetUrl(form.portraitAssetId)} alt="" style={{ width: '100%', height: 'auto', display: 'block' }} />
+                  ) : (
+                    <span className="initials" style={{ padding: '1em 0' }}>☺</span>
+                  )}
+                </div>
+                <button className="btn sm" onClick={() => setPortraitModalOpen(true)}>
+                  {t('common:chooseImage')}
+                </button>
+              </div>
             </Field>
 
             <Field label={t('pages:characterEditor.genText')} hint={t('pages:characterEditor.genTextHint')}>

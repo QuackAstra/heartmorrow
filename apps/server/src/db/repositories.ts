@@ -423,6 +423,8 @@ function rowToAsset(r: Row): Asset {
     altText: r.alt_text,
     tags: fromJson(r.tags, []),
     metadata: fromJson(r.metadata, {}),
+    characterId: nStr(r.character_id),
+    locationId: nStr(r.location_id),
     createdAt: Number(r.created_at),
   });
 }
@@ -435,10 +437,21 @@ export const assetsRepo = {
   list(): Asset[] {
     return getDb().all<Row>('SELECT * FROM assets ORDER BY created_at DESC').map(rowToAsset);
   },
+  listByCharacterId(characterId: string): Asset[] {
+    return getDb()
+      .all<Row>('SELECT * FROM assets WHERE character_id = ? ORDER BY created_at DESC', characterId)
+      .map(rowToAsset);
+  },
+  listByLocationId(locationId: string): Asset[] {
+    return getDb()
+      .all<Row>('SELECT * FROM assets WHERE location_id = ? ORDER BY created_at DESC', locationId)
+      .map(rowToAsset);
+  },
   insert(a: Asset): Asset {
     getDb().run(
-      `INSERT INTO assets (id,type,path,filename,mime_type,alt_text,tags,metadata,created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
-      a.id, a.type, a.path, a.filename, a.mimeType, a.altText, j(a.tags), j(a.metadata), a.createdAt,
+      `INSERT INTO assets (id,type,path,filename,mime_type,alt_text,tags,metadata,character_id,location_id,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      a.id, a.type, a.path, a.filename, a.mimeType, a.altText, j(a.tags), j(a.metadata), a.characterId, a.locationId, a.createdAt,
     );
     return a;
   },

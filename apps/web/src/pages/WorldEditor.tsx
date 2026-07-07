@@ -208,7 +208,7 @@ export function WorldEditor() {
   const addLocation = () =>
     setField('locations', [
       ...(world?.locations ?? []),
-      { id: crypto.randomUUID(), name: 'New location', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: null },
+      { id: crypto.randomUUID(), name: 'New location', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: null, outfitPreference: null },
     ]);
 
   const updateLocation = (i: number, patch: Partial<Location>) =>

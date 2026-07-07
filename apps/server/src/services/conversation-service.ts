@@ -347,6 +347,7 @@ export function resolveSessionLocation(
       indoor: true,
       priceTier: 0, // staying in is always free
       imageAssetId: null,
+      outfitPreference: null,
     };
   }
   // A property you own or rent: a virtual venue synthesized from its definition. Its
@@ -363,6 +364,7 @@ export function resolveSessionLocation(
       indoor: info.property.indoor,
       priceTier: 0,
       imageAssetId: info.property.assetId ?? null,
+      outfitPreference: null,
     };
   }
   return world ? world.locations.find((l) => l.id === locationId) ?? null : null;

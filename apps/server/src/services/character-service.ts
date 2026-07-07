@@ -637,6 +637,7 @@ function boundGeneratedTemplate(g: CharacterTemplateGeneration): CharacterTempla
     physicalDislikes: boundList(g.physicalDislikes, 8),
     insecurities: boundList(g.insecurities, 8),
     quirks: boundList(g.quirks, 8),
+    outfitAppearances: g.outfitAppearances,
     datingStats,
     guardedness: clampStat(g.guardedness),
   };

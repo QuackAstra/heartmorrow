@@ -801,4 +801,24 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     column: 'expression',
     ddl: `ALTER TABLE session_rapport ADD COLUMN expression TEXT`,
   },
+  // --- Image Storage Refactor (Slice 2): scoped asset columns ----------------
+  {
+    // Logical FK to character — cascade is handled in application code
+    // (charactersService.deleteCharacter), not via ON DELETE CASCADE, to keep
+    // the migration simple and allow controlled cleanup. Nullable: global assets
+    // and legacy rows stay NULL.
+    table: 'assets',
+    column: 'character_id',
+    ddl: `ALTER TABLE assets ADD COLUMN character_id TEXT;
+          CREATE INDEX IF NOT EXISTS idx_assets_character ON assets(character_id)`,
+  },
+  {
+    // Logical reference to a location (no FK — locations are JSON-in-world).
+    // Cascade deletion is handled in application code (worldsService.deleteWorld).
+    // Nullable: un-scoped assets and legacy rows stay NULL.
+    table: 'assets',
+    column: 'location_id',
+    ddl: `ALTER TABLE assets ADD COLUMN location_id TEXT;
+          CREATE INDEX IF NOT EXISTS idx_assets_location ON assets(location_id)`,
+  },
 ];

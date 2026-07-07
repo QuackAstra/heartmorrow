@@ -12,6 +12,7 @@ import {
   DATING_STAT_KEYS,
   MIN_CHARACTER_AGE,
   CHARACTER_LINK_ORDER,
+  EXPRESSIONS,
   clampStat,
   currentStatus,
   humanizeStoryFlag,
@@ -45,18 +46,22 @@ import {
   type GenerateCharacterFromSourcesInput,
   type ProfileGeneration,
   type StructuredResult,
+  type World,
+  type Asset,
 } from '@dsim/shared';
 import { charactersRepo, npcEdgesRepo, npcKnowledgeRepo, worldsRepo } from '../db/repositories';
+import { getDb } from '../db/index';
 import { newId, playerIdForWorldOrDefault } from '../lib/ids';
 import { notFound } from '../lib/errors';
 import { ensureRelationship, getRelationship } from './relationship-service';
 import { getOrCreatePlayer } from './player-service';
 import { listMemories, NPC_LIFE_TAG } from './memory-service';
 import { getLlmSettings } from './settings-service';
-import { readAssetFile } from './asset-service';
+import { deleteAsset, readAssetFile, saveUploadedAsset } from './asset-service';
 import { callStructuredLlm } from '../llm/structured';
 import { getAdapter } from '../llm/provider';
 import { stripThink } from '../lib/think-filter';
+import path from 'node:path';
 import {
   buildRoomMessages,
   buildImageDescriptionMessages,
@@ -494,8 +499,163 @@ export function cloneCharactersToWorld(sourceIds: string[], targetWorldId: strin
 }
 
 export function deleteCharacter(id: string): void {
-  getCharacter(id);
-  charactersRepo.delete(id);
+  const character = getCharacter(id);
+
+  // Collect all asset IDs owned by this character
+  const allIds = new Set<string>();
+  if (character.portraitAssetId) allIds.add(character.portraitAssetId);
+  for (const v of Object.values(character.expressionAssets)) if (v) allIds.add(v);
+  for (const outfit of Object.values(character.outfits)) {
+    if (outfit.portraitAssetId) allIds.add(outfit.portraitAssetId);
+    for (const v of Object.values(outfit.expressionAssets)) if (v) allIds.add(v);
+  }
+
+  // Only delete assets that are NOT also referenced by other characters, to
+  // avoid corrupting shared references (e.g. two characters using the same portrait).
+  const otherChars = charactersRepo.list().filter((c) => c.id !== id);
+  const otherRefs = new Set<string>();
+  for (const c of otherChars) {
+    if (c.portraitAssetId) otherRefs.add(c.portraitAssetId);
+    for (const v of Object.values(c.expressionAssets)) if (v) otherRefs.add(v);
+    for (const o of Object.values(c.outfits)) {
+      if (o.portraitAssetId) otherRefs.add(o.portraitAssetId);
+      for (const v of Object.values(o.expressionAssets)) if (v) otherRefs.add(v);
+    }
+  }
+  const toDelete = [...allIds].filter((id) => !otherRefs.has(id));
+
+  // Delete assets in a transaction, then delete the character row
+  getDb().transaction(() => {
+    for (const aid of toDelete) {
+      try { deleteAsset(aid); } catch { /* best-effort: asset may already be gone */ }
+    }
+    charactersRepo.delete(id);
+  });
+}
+
+// --- Batch upload with filename auto-sort -----------------------------------
+
+const STOP_WORDS = new Set([
+  'the', 'a', 'an', 'of', 'and', 'for', 'with', 'in', 'on', 'at', 'by',
+  'no', 'is', 'it', 'to', 'from',
+]);
+const EXPRESSION_SET = new Set(EXPRESSIONS as readonly string[]);
+
+/**
+ * Upload one or more images to a character, auto-sorting each into the correct
+ * slot (portrait, expression, or outfit slot) by parsing the filename. Tokens
+ * are split on common delimiters and matched against known expression names,
+ * the keyword "portrait", and the world's outfit definitions (if provided).
+ *
+ * Rightmost matching token wins for both expression and outfit. Portrait keyword
+ * overrides expression. Unmatched files are stored as type `other` with the
+ * character's id for later manual sorting.
+ */
+export function uploadCharacterImages(
+  characterId: string,
+  files: Array<{ buffer: Buffer; originalFilename: string; mimeType: string }>,
+  world?: World,
+): Asset[] {
+  const character = getCharacter(characterId);
+  const outfitNames = new Set((world?.outfitDefinitions ?? []).map((n) => n.toLowerCase()));
+  const assets: Asset[] = [];
+
+  for (const file of files) {
+    const stem = path.parse(file.originalFilename).name;
+    const tokens = stem
+      .split(/[ _\-,.+()\[\]|/\\·]+/)
+      .filter((t) => t.length > 1 && !STOP_WORDS.has(t.toLowerCase()))
+      .map((t) => t.toLowerCase());
+
+    let matchedExpression: string | undefined;
+    let matchedPortrait = false;
+    let matchedOutfit: string | undefined;
+
+    for (const token of tokens) {
+      if (token === 'portrait') {
+        matchedPortrait = true;
+      } else if (EXPRESSION_SET.has(token)) {
+        matchedExpression = token; // rightmost wins
+      } else if (outfitNames.has(token)) {
+        matchedOutfit = token; // rightmost wins
+      }
+    }
+
+    // Determine slot and type
+    let slotType: string;
+    if (matchedPortrait) slotType = 'portrait';
+    else if (matchedExpression) slotType = 'expression';
+    else slotType = 'other';
+
+    // Save the asset scoped to this character
+    const asset = saveUploadedAsset({
+      buffer: file.buffer,
+      originalFilename: file.originalFilename,
+      mimeType: file.mimeType,
+      type: slotType as 'portrait' | 'expression' | 'other',
+      characterId,
+    });
+    assets.push(asset);
+
+    // Update the character's references
+    if (matchedOutfit) {
+      // Route to outfit
+      const existingOutfit = character.outfits[matchedOutfit] ?? {
+        name: matchedOutfit,
+        appearance: '',
+        portraitAssetId: null,
+        expressionAssets: {},
+      };
+      if (matchedPortrait) {
+        existingOutfit.portraitAssetId = asset.id;
+      } else if (matchedExpression) {
+        existingOutfit.expressionAssets[matchedExpression] = asset.id;
+      }
+      character.outfits[matchedOutfit] = existingOutfit;
+    } else {
+      // Route to default outfit
+      if (matchedPortrait) {
+        character.portraitAssetId = asset.id;
+      } else if (matchedExpression) {
+        character.expressionAssets[matchedExpression] = asset.id;
+      }
+      // If type is 'other', we don't update any reference but asset has characterId
+    }
+  }
+
+  // Persist updated character
+  charactersRepo.update({ ...character, updatedAt: Date.now() });
+  return assets;
+}
+
+// --- Outfit resolution -------------------------------------------------------
+
+/**
+ * Resolve a character's active outfit state for a given outfit name.
+ * Falls back to the default outfit for any missing field:
+ * - portrait: outfit's portraitAssetId ?? character's portraitAssetId
+ * - expressionAssets: character's defaults merged with (overridden by) outfit's
+ * - appearance: outfit's appearance || character's appearance
+ *
+ * If the character has no outfit by that name, returns the default outfit fields.
+ */
+export function resolveCharacterOutfit(
+  character: Character,
+  outfitName: string,
+): { portraitAssetId: string | null; expressionAssets: Record<string, string>; appearance: string } {
+  const outfit = character.outfits[outfitName];
+  if (!outfit) {
+    return {
+      portraitAssetId: character.portraitAssetId,
+      expressionAssets: { ...character.expressionAssets },
+      appearance: character.appearance,
+    };
+  }
+  return {
+    portraitAssetId: outfit.portraitAssetId ?? character.portraitAssetId,
+    expressionAssets: { ...character.expressionAssets, ...outfit.expressionAssets },
+    appearance: outfit.appearance || character.appearance,
+  };
 }
 
 /**

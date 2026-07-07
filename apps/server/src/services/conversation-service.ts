@@ -261,6 +261,11 @@ export function getActiveDateForWorld(worldId: string): ActiveDate | null {
     const character = charactersRepo.get(s.characterId);
     if (!character || character.worldId !== worldId) continue;
     const rapport = peekRapport(s.id);
+    // Resolve active outfit name from the session's location
+    const location = resolveSessionLocation(s.locationId, character, worldsRepo.get(character.worldId ?? '') ?? null);
+    const activeOutfitName = location?.outfitPreference && character.outfits[location.outfitPreference]
+      ? location.outfitPreference
+      : null;
     return {
       sessionId: s.id,
       characterId: character.id,
@@ -271,6 +276,7 @@ export function getActiveDateForWorld(worldId: string): ActiveDate | null {
       rapport,
       vibe: rapport != null ? rapportLabel(rapport) : null,
       expression: peekExpression(s.id),
+      activeOutfitName,
       updatedAt: s.updatedAt,
     };
   }

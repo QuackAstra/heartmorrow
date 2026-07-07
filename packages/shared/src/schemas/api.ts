@@ -275,6 +275,9 @@ export const ActiveDateSchema = z.object({
   /** The character's last live expression (portrait mood) if the server still holds
    *  it, so a resumed date restores the mood chip + portrait; null when not yet read. */
   expression: z.string().nullable(),
+  /** When the date's location has an outfitPreference, the name of the outfit the
+   *  character should wear. Null = default outfit. Derived from the session location. */
+  activeOutfitName: z.string().nullable(),
   updatedAt: z.number(),
 });
 export type ActiveDate = z.infer<typeof ActiveDateSchema>;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -144,6 +144,11 @@ export function Chat() {
 
   const [session, setSession] = useState<ConversationSession | null>(null);
   const [character, setCharacter] = useState<Character | null>(null);
+  // Resolve the active outfit from the active date's outfitPreference
+  const activeOutfit = useMemo(() => {
+    if (!character || !activeDate?.activeOutfitName) return null;
+    return character.outfits[activeDate.activeOutfitName] ?? null;
+  }, [character, activeDate?.activeOutfitName]);
   const [relationship, setRelationship] = useState<Relationship | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -1405,7 +1410,7 @@ export function Chat() {
           <div className="framed bracketed date-plate">
             <div className="kicker">{t('chat.yourCompanion')}</div>
             <div className="date-plate-portrait">
-              <Portrait character={character} expression={expression} crossfade />
+              <Portrait character={character} expression={expression} crossfade outfit={activeOutfit} />
             </div>
             <div className="date-plate-name">{character.name}</div>
             <div className="date-plate-badges">
@@ -1529,7 +1534,7 @@ export function Chat() {
             {messages.length === 0 && !streaming.active && (
               <div className="date-opening">
                 <div className="date-opening-portrait">
-                  <Portrait character={character} expression={expression} crossfade />
+                  <Portrait character={character} expression={expression} crossfade outfit={activeOutfit} />
                 </div>
                 <div className="date-opening-copy">
                   <div className="date-opening-name">{character.name}</div>

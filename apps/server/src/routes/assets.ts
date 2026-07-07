@@ -38,6 +38,9 @@ export async function assetRoutes(app: FastifyInstance): Promise<void> {
       type: parsed.type,
       altText: parsed.altText,
       tags,
+      characterId: parsed.characterId,
+      locationId: parsed.locationId,
+      outfitName: parsed.outfitName,
     });
   });
 

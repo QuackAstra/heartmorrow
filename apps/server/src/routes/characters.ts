@@ -9,6 +9,7 @@ import {
   MemoryCreateSchema,
 } from '@dsim/shared';
 import { parseInput } from '../lib/validate';
+import { badRequest } from '../lib/errors';
 import { docSchema, WorldScopedQuerySchema } from '../lib/openapi-schema';
 import {
   composeConstellation,
@@ -26,8 +27,10 @@ import {
   getSocialWeb,
   listCharacters,
   updateCharacter,
+  uploadCharacterImages,
 } from '../services/character-service';
 import { getRelationship } from '../services/relationship-service';
+import { getWorld } from '../services/world-service';
 import { addManualMemory, deleteMemory, listMemories } from '../services/memory-service';
 import { previewCharacterPrompt } from '../services/conversation-service';
 import { getChronicle } from '../services/chronicle-service';
@@ -428,6 +431,37 @@ export async function characterRoutes(app: FastifyInstance): Promise<void> {
     async (req) => {
       const { id } = req.params as { id: string };
       return previewCharacterPrompt(id);
+    },
+  );
+
+  // --- batch image upload with auto-sort ---
+  app.post(
+    '/characters/:id/images/batch',
+    {
+      schema: docSchema({
+        tags: ['characters'],
+        summary: 'Batch upload images to a character with filename auto-sort',
+      }),
+    },
+    async (req) => {
+      const { id } = req.params as { id: string };
+      const character = getCharacter(id);
+      // Load the world for outfit definitions (may be null for world-less chars)
+      const world = character.worldId ? getWorld(character.worldId) : undefined;
+      const files: Array<{ buffer: Buffer; originalFilename: string; mimeType: string }> = [];
+
+      for await (const part of req.parts()) {
+        if (part.type === 'file') {
+          files.push({
+            buffer: await part.toBuffer(),
+            originalFilename: part.filename || 'upload',
+            mimeType: part.mimetype,
+          });
+        }
+      }
+
+      if (files.length === 0) throw badRequest('No file fields found in the upload.');
+      return uploadCharacterImages(id, files, world);
     },
   );
 }

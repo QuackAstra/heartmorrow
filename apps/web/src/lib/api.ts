@@ -512,6 +512,29 @@ export const api = {
     return res.json();
   },
   deleteAsset: (id: string) => del<{ ok: true }>(`/assets/${id}`),
+  uploadCharacterImages: async (characterId: string, files: File[]): Promise<Asset[]> => {
+    const form = new FormData();
+    for (const f of files) form.append('files', f);
+    const res = await fetch(`${BASE}/characters/${characterId}/images/batch`, { method: 'POST', body: form });
+    if (!res.ok) {
+      const { message } = await parseErrorBody(res, `Upload failed (${res.status}).`);
+      throw new ApiError(message, res.status);
+    }
+    return res.json();
+  },
+  getGallery: async (): Promise<{
+    characters: Array<{
+      characterId: string;
+      characterName: string;
+      outfits: Array<{
+        outfitName: string | null;
+        portrait: Asset | null;
+        expressions: Array<{ name: string; asset: Asset | null }>;
+      }>;
+    }>;
+    locations: Array<{ worldId: string; worldName: string; locationName: string; asset: Asset | null }>;
+    orphaned: Asset[];
+  }> => get('/gallery'),
 
   // conversations
   listConversations: () => get<ConversationSession[]>('/conversations'),

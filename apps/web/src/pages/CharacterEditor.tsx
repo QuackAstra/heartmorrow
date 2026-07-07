@@ -811,7 +811,7 @@ export function CharacterEditor() {
                             </button>
                           ))}
                         {activeWorld!.outfitDefinitions.filter((od) => !form.outfits[od]).length === 0 && (
-                          <span className="ce-outfit-popover-empty">No unclaimed outfits</span>
+                          <span className="ce-outfit-popover-empty">{t('pages:characterEditor.outfitNoUnclaimed')}</span>
                         )}
                       </div>
                     )}
@@ -823,16 +823,16 @@ export function CharacterEditor() {
               {confirmDeleteOutfit && (
                 <div className="ce-confirm-overlay" onClick={() => setConfirmDeleteOutfit(null)}>
                   <div className="ce-confirm-dialog" onClick={(e) => e.stopPropagation()}>
-                    <p>Remove outfit "{confirmDeleteOutfit}" and all its images?</p>
+                    <p>{t('pages:characterEditor.outfitDeleteConfirm', { name: confirmDeleteOutfit })}</p>
                     <div className="ce-confirm-actions">
-                      <button className="btn sm" onClick={() => setConfirmDeleteOutfit(null)}>Cancel</button>
+                      <button className="btn sm" onClick={() => setConfirmDeleteOutfit(null)}>{t('common:cancel')}</button>
                       <button className="btn sm danger" onClick={() => {
                         const next = { ...form.outfits };
                         delete next[confirmDeleteOutfit];
                         set('outfits', next);
                         if (activeOutfit === confirmDeleteOutfit) setActiveOutfit(null);
                         setConfirmDeleteOutfit(null);
-                      }}>Remove</button>
+                      }}>{t('common:remove')}</button>
                     </div>
                   </div>
                 </div>

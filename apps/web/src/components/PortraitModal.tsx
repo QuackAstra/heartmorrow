@@ -25,10 +25,7 @@ export function PortraitModal({
 
   useEffect(() => {
     if (currentAssetId) {
-      api.listAssets().then((assets) => {
-        const found = assets.find((a) => a.id === currentAssetId);
-        if (found) setCurrentAsset(found);
-      }).catch(() => {});
+      api.getAsset(currentAssetId).then(setCurrentAsset).catch(() => {});
     }
   }, [currentAssetId]);
 

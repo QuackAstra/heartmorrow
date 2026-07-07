@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { AssetUploadFieldsSchema } from '@dsim/shared';
 import { parseInput } from '../lib/validate';
 import { badRequest } from '../lib/errors';
-import { deleteAsset, listAssets, saveUploadedAsset } from '../services/asset-service';
+import { deleteAsset, getAsset, listAssets, saveUploadedAsset } from '../services/asset-service';
 import { docSchema } from '../lib/openapi-schema';
 
 export async function assetRoutes(app: FastifyInstance): Promise<void> {
@@ -42,6 +42,11 @@ export async function assetRoutes(app: FastifyInstance): Promise<void> {
       locationId: parsed.locationId,
       outfitName: parsed.outfitName,
     });
+  });
+
+  app.get('/assets/:id', { schema: docSchema({ tags: ['assets'], summary: 'Get a single asset by id' }) }, async (req) => {
+    const { id } = req.params as { id: string };
+    return getAsset(id);
   });
 
   app.delete('/assets/:id', { schema: docSchema({ tags: ['assets'], summary: 'Delete an asset by id' }) }, async (req) => {

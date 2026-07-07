@@ -511,6 +511,7 @@ export const api = {
     }
     return res.json();
   },
+  getAsset: (id: string) => get<Asset>(`/assets/${id}`),
   deleteAsset: (id: string) => del<{ ok: true }>(`/assets/${id}`),
   uploadCharacterImages: async (characterId: string, files: File[]): Promise<Asset[]> => {
     const form = new FormData();

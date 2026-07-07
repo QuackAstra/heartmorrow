@@ -13,6 +13,7 @@ import { charactersRepo, worldsRepo, worldNotesRepo } from '../db/repositories';
 import { newId, playerIdForWorld } from '../lib/ids';
 import { notFound } from '../lib/errors';
 import { cloneCharactersToWorld } from './character-service';
+import { deleteAsset } from './asset-service';
 import { clonePropertiesToWorld } from './property-service';
 import { cloneCompaniesToWorld } from './market-service';
 
@@ -102,10 +103,17 @@ export function updateWorld(id: string, patch: WorldUpdate): World {
  *    clean up its progress.
  */
 export function deleteWorld(id: string, deleteCharacters = false): void {
-  getWorld(id);
+  const world = getWorld(id); // capture world for location images
   const db = getDb();
   const playerId = playerIdForWorld(id);
   db.transaction(() => {
+    // Application-level cascade: delete location images (no FK — locations are JSON-in-world)
+    for (const loc of world.locations) {
+      if (loc.imageAssetId) {
+        try { deleteAsset(loc.imageAssetId); } catch { /* best-effort */ }
+      }
+    }
+
     const worldChars = charactersRepo.listByWorld(id);
     if (deleteCharacters) {
       for (const c of worldChars) charactersRepo.delete(c.id);

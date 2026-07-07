@@ -58,7 +58,7 @@ import {
 import { charactersRepo, chroniclesRepo, messagesRepo, npcKnowledgeRepo, relationshipsRepo, sessionsRepo, worldNotesRepo, worldStatesRepo } from '../db/repositories';
 import { newId, playerIdForWorld, playerIdForWorldOrDefault } from '../lib/ids';
 import { badRequest, notFound } from '../lib/errors';
-import { getCharacter, listAcquaintances, currentNpcPartners } from './character-service';
+import { getCharacter, listAcquaintances, currentNpcPartners, resolveCharacterOutfit } from './character-service';
 import { getRelationship } from './relationship-service';
 import { getOrCreatePlayer, spendMoney } from './player-service';
 import { selectTopMemories } from './memory-service';
@@ -498,6 +498,11 @@ export function buildPromptContextForSession(
     // NPC(s) the world-sim has paired this character off with — so a coupled-off
     // character is honest about being taken rather than denying it on a date.
     npcPartners: currentNpcPartners(character).map((p) => p.name),
+    // Resolve active outfit from the location's outfitPreference
+    activeOutfit:
+      location?.outfitPreference && character.outfits[location.outfitPreference]
+        ? resolveCharacterOutfit(character, location.outfitPreference)
+        : null,
   };
 }
 

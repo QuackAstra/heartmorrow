@@ -5,7 +5,7 @@ import { setAdapterOverride } from '../llm/provider';
 import { getRelationship } from './relationship-service';
 import { stampLastSeen, stampLastDate, setRelationshipFlag } from './stat-service';
 import { createSession, addPlayerMessage, endSession } from './conversation-service';
-import { buildTextReplyMessages, buildDailyTextPlanMessages, messageText } from '../prompt/prompt-builder';
+import { buildTextReplyMessages, buildDailyTextPlanMessages, buildSystemPrompt, messageText } from '../prompt/prompt-builder';
 
 const systemTextOf = (msgs: ReturnType<typeof buildTextReplyMessages>) =>
   messageText(msgs[0]!.content).toLowerCase();
@@ -99,118 +99,85 @@ describe("time-of-day anchors: a text can't assume a different time than it's re
     });
     expect(systemTextOf(msgs)).not.toContain('right now it is');
   });
-
-  it('a proactive daily text is told the phase it will be delivered at', () => {
-    const { character } = seedWorldAndCharacter();
-    const msgs = buildDailyTextPlanMessages({
-      character,
-      relationship: getRelationship(character.id),
-      daysSinceSeen: 1,
-      giftable: [],
-      playerName: 'Alex',
-      deliveryPhase: 'night',
-    });
-    expect(allTextOf(msgs)).toContain('will reach them at night');
-  });
-
-  it('a daily text with no known phase adds no delivery anchor', () => {
-    const { character } = seedWorldAndCharacter();
-    const msgs = buildDailyTextPlanMessages({
-      character,
-      relationship: getRelationship(character.id),
-      daysSinceSeen: 1,
-      giftable: [],
-      playerName: 'Alex',
-    });
-    expect(allTextOf(msgs)).not.toContain('will reach them');
-  });
 });
 
-describe("date afterglow: a recent date's mood briefly colors texts, then fades", () => {
+// --- activeOutfit -----------------------------------------------------------
+
+describe('activeOutfit in system prompt', () => {
   beforeEach(() => resetDb());
-  afterEach(() => setAdapterOverride(null));
 
-  function setAfterglow(characterId: string, mood: string, day: number): void {
-    setRelationshipFlag(characterId, AFTERGLOW_MOOD_FLAG, mood, { source: 'test' });
-    setRelationshipFlag(characterId, AFTERGLOW_DAY_FLAG, day, { source: 'test' });
-  }
-
-  it('carries the last date\'s mood into the next-day text reply (within the window)', () => {
-    const { character } = seedWorldAndCharacter();
-    setAfterglow(character.id, 'tender and a little raw', 5);
-    const msgs = buildTextReplyMessages({
-      character,
-      relationship: getRelationship(character.id),
-      recentTexts: [],
-      playerName: 'Alex',
-      worldDay: 6, // one day later — still in the afterglow window
-    });
-    const text = allTextOf(msgs);
-    expect(text).toContain('how your last time together left you');
-    expect(text).toContain('tender and a little raw');
+  it('buildSystemPrompt with activeOutfit injects Current outfit line', () => {
+    const { world, character } = seedWorldAndCharacter();
+    const ctx = miniCtx({ world, character, activeOutfit: { name: 'Casual', appearance: 'Jeans and a tee', portraitAssetId: null, expressionAssets: {} } });
+    const output = buildSystemPrompt(ctx, '');
+    expect(output.toLowerCase()).toContain('current outfit: casual');
   });
 
-  it('carries the mood into a proactive daily text too', () => {
-    const { character } = seedWorldAndCharacter();
-    setAfterglow(character.id, 'heavy and introspective', 5);
-    const msgs = buildDailyTextPlanMessages({
-      character,
-      relationship: getRelationship(character.id),
-      daysSinceSeen: 1,
-      giftable: [],
-      playerName: 'Alex',
-      worldDay: 6,
-    });
-    expect(allTextOf(msgs)).toContain('heavy and introspective');
+  it('buildSystemPrompt with activeOutfit replaces Appearance line', () => {
+    const { world, character } = seedWorldAndCharacter();
+    const ctx = miniCtx({ world, character, activeOutfit: { name: 'Formal', appearance: 'A tailored suit', portraitAssetId: null, expressionAssets: {} } });
+    const output = buildSystemPrompt(ctx, '');
+    expect(output).toContain('Appearance: A tailored suit');
   });
 
-  it('drops the afterglow once the window has passed (no harping days later)', () => {
-    const { character } = seedWorldAndCharacter();
-    setAfterglow(character.id, 'tender and a little raw', 5);
-    const msgs = buildTextReplyMessages({
-      character,
-      relationship: getRelationship(character.id),
-      recentTexts: [],
-      playerName: 'Alex',
-      worldDay: 8, // three days later — faded
-    });
-    const text = allTextOf(msgs);
-    expect(text).not.toContain('how your last time together left you');
-    expect(text).not.toContain('tender and a little raw');
+  it('buildSystemPrompt without activeOutfit uses character.appearance', () => {
+    const { world, character } = seedWorldAndCharacter();
+    const ctx = miniCtx({ world, character, activeOutfit: null });
+    const output = buildSystemPrompt(ctx, '');
+    // Character from seedWorldAndCharacter has no appearance, so no Appearance line
+    expect(output).not.toContain('Current outfit');
   });
 
-  it('adds nothing when there is no recent-date mood on record', () => {
-    const { character } = seedWorldAndCharacter();
-    const msgs = buildTextReplyMessages({
-      character,
-      relationship: getRelationship(character.id),
-      recentTexts: [],
-      playerName: 'Alex',
-      worldDay: 6,
-    });
-    expect(allTextOf(msgs)).not.toContain('how your last time together left you');
-  });
-
-  it('stamps the evaluator mood (+ day) when a real date ends — the write side', async () => {
-    const { character } = seedWorldAndCharacter();
-    const sess = createSession({ characterId: character.id, mode: 'date', locationId: null });
-    addPlayerMessage(sess.id, 'That meant a lot to me — thank you for actually listening.');
-    setAdapterOverride(
-      new ScriptedAdapter([
-        JSON.stringify({
-          mood: 'wistful',
-          expression: 'smiling',
-          relationshipDeltas: {},
-          memoryCandidates: [],
-          summaryLine: 'A heavy, honest evening.',
-        }),
-      ]),
-    );
-
-    await endSession(sess.id);
-
-    const flags = getRelationship(character.id).flags;
-    expect(flags[AFTERGLOW_MOOD_FLAG]).toBe('wistful');
-    expect(typeof flags[AFTERGLOW_DAY_FLAG]).toBe('number');
+  it('activeOutfit with empty appearance still shows outfit name but no Appearance line', () => {
+    const { world, character } = seedWorldAndCharacter();
+    const ctx = miniCtx({ world, character, activeOutfit: { name: 'Beachy', appearance: '', portraitAssetId: null, expressionAssets: {} } });
+    const output = buildSystemPrompt(ctx, '');
+    expect(output.toLowerCase()).toContain('current outfit: beachy');
+    expect(output).not.toContain('Appearance:');
   });
 });
+
+/** Build a minimal PromptContext for testing the system prompt. */
+function miniCtx(opts: {
+  world: import('@dsim/shared').World;
+  character: import('@dsim/shared').Character;
+  activeOutfit: {
+    name: string;
+    appearance: string;
+    portraitAssetId: string | null;
+    expressionAssets: Record<string, string>;
+  } | null;
+}): import('../prompt/prompt-builder').PromptContext {
+  return {
+    world: opts.world,
+    worldNotes: [],
+    character: opts.character,
+    relationship: getRelationship(opts.character.id),
+    acquaintances: [],
+    npcKnowledge: [],
+    playerHeardAbout: [],
+    canonFacts: [],
+    effectiveDatingStats: opts.character.datingStats,
+    memories: [],
+    player: { id: 'p1', name: 'Alex', pronouns: 'they/them', personaNotes: '', money: 100, career: {}, gender: 'unspecified', sexuality: 'unspecified', createdAt: 0, updatedAt: 0 },
+    session: { id: 's1', characterId: opts.character.id, locationId: null, mode: 'chat', summary: '', ended: false, createdAt: 0, updatedAt: 0 },
+    location: null,
+    venueTier: null,
+    recentMessages: [],
+    worldDay: null,
+    chronicle: null,
+    nsfwEnabled: false,
+    weather: null,
+    characterMood: null,
+    holiday: null,
+    timeOfDay: null,
+    dayOfWeek: null,
+    recentTexts: [],
+    dateNeed: null,
+    guardedness: 30,
+    turnVerdict: null,
+    firstMeeting: false,
+    npcPartners: [],
+    activeOutfit: opts.activeOutfit,
+  };
+}

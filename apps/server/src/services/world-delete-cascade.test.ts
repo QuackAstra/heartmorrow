@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { MinigameResultSchema } from '@dsim/shared';
 import { resetDb } from '../test/helpers';
 import { getDb } from '../db/index';
 import { createWorld, deleteWorld } from './world-service';
 import { createCharacter } from './character-service';
+import { saveUploadedAsset, listAssets, deleteAsset } from './asset-service';
 import { applyRelationshipChange } from './stat-service';
 import { ensureWorldState } from './world-clock-service';
 import { performActivity } from './activity-service';
@@ -104,5 +105,88 @@ describe('deleting a world cascades everything it owns (no orphans)', () => {
     expect(worldsRepo.get(survivor.world.id)).toBeDefined();
     expect(charactersRepo.get(survivor.character.id)?.worldId).toBe(survivor.world.id);
     expect(rows('relationships', 'character_id = ?', survivor.character.id)).toBe(1);
+  });
+});
+
+// --- Location image cascade -------------------------------------------------
+
+function pngBytes(tag: string): Buffer {
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`png-${tag}`)]);
+}
+
+function makeAsset(overrides: Record<string, unknown> = {}): string {
+  return saveUploadedAsset({
+    buffer: pngBytes('loc'),
+    originalFilename: 'location.png',
+    mimeType: 'image/png',
+    type: 'portrait',
+    ...overrides,
+  }).id;
+}
+
+afterEach(() => {
+  for (const a of listAssets()) {
+    try { deleteAsset(a.id); } catch { /* already cleaned */ }
+  }
+});
+
+describe('deleteWorld deletes location images', () => {
+  it('deletes location image assets when deleteCharacters=true', () => {
+    const world = createWorld({ name: 'LocTest' });
+    const lid = makeAsset();
+    worldsRepo.update({
+      ...worldsRepo.get(world.id)!,
+      locations: [{ id: 'loc-1', name: 'Café', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: lid, outfitPreference: null }],
+      updatedAt: Date.now(),
+    });
+    expect(listAssets().length).toBeGreaterThan(0);
+    deleteWorld(world.id, true);
+    expect(listAssets().find((a) => a.id === lid)).toBeUndefined();
+  });
+
+  it('deletes location image assets when deleteCharacters=false', () => {
+    const world = createWorld({ name: 'LocTest2' });
+    const lid = makeAsset();
+    worldsRepo.update({
+      ...worldsRepo.get(world.id)!,
+      locations: [{ id: 'loc-1', name: 'Park', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: lid, outfitPreference: null }],
+      updatedAt: Date.now(),
+    });
+    expect(listAssets().length).toBeGreaterThan(0);
+    deleteWorld(world.id, false);
+    expect(listAssets().find((a) => a.id === lid)).toBeUndefined();
+  });
+
+  it('deletes location images before the world DB row is removed', () => {
+    const world = createWorld({ name: 'OrderTest' });
+    const lid = makeAsset({ locationId: 'loc-1' });
+    worldsRepo.update({
+      ...worldsRepo.get(world.id)!,
+      locations: [{ id: 'loc-1', name: 'Spot', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: lid, outfitPreference: null }],
+      updatedAt: Date.now(),
+    });
+    deleteWorld(world.id, true);
+    // Asset should be gone from the filesystem too
+    expect(listAssets().find((a) => a.id === lid)).toBeUndefined();
+  });
+
+  it('does NOT delete location images of other worlds', () => {
+    const w1 = createWorld({ name: 'W1' });
+    const w2 = createWorld({ name: 'W2' });
+    const lid1 = makeAsset();
+    const lid2 = makeAsset();
+    worldsRepo.update({
+      ...worldsRepo.get(w1.id)!,
+      locations: [{ id: 'l1', name: 'L1', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: lid1, outfitPreference: null }],
+      updatedAt: Date.now(),
+    });
+    worldsRepo.update({
+      ...worldsRepo.get(w2.id)!,
+      locations: [{ id: 'l2', name: 'L2', description: '', tags: [], indoor: false, priceTier: 0, imageAssetId: lid2, outfitPreference: null }],
+      updatedAt: Date.now(),
+    });
+    deleteWorld(w1.id, true);
+    expect(listAssets().find((a) => a.id === lid2)).toBeDefined();
+    expect(listAssets().find((a) => a.id === lid1)).toBeUndefined();
   });
 });

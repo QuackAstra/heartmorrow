@@ -109,6 +109,15 @@ export interface PromptContext {
    *  romance (npc_edges 'together'). Surfaced so a coupled-off character is honest
    *  about being taken instead of denying it. Optional/empty for the unattached. */
   npcPartners?: string[];
+  /** When the character is wearing a specific outfit (resolved from the location's
+   *  outfitPreference), this carries the outfit's appearance + image references.
+   *  Null = default outfit (no override). */
+  activeOutfit: {
+    name: string;
+    appearance: string;
+    portraitAssetId: string | null;
+    expressionAssets: Record<string, string>;
+  } | null;
 }
 
 /** How a character's relationship STYLE should shape their attitude (esp. toward
@@ -218,7 +227,13 @@ export function buildSystemPrompt(ctx: PromptContext, guardrails: string): strin
     `You are: ${c.name} (${c.age}, ${c.pronouns}${genderText}).`,
   ];
   if (c.shortDescription) charLines.push(`Description: ${c.shortDescription}`);
-  if (c.appearance) charLines.push(`Appearance: ${c.appearance}`);
+  // When an active outfit is worn, inject its name + appearance (replaces base appearance)
+  if (ctx.activeOutfit) {
+    charLines.push(`Current outfit: ${ctx.activeOutfit.name}`);
+    if (ctx.activeOutfit.appearance) charLines.push(`Appearance: ${ctx.activeOutfit.appearance}`);
+  } else {
+    if (c.appearance) charLines.push(`Appearance: ${c.appearance}`);
+  }
   if (c.personality) charLines.push(`Personality: ${c.personality}`);
   if (c.speechStyle) charLines.push(`Speech style: ${c.speechStyle}`);
   if (c.likes.length) charLines.push(`Likes: ${c.likes.join(', ')}`);

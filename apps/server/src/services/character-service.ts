@@ -642,16 +642,18 @@ export function uploadCharacterImages(
 export function resolveCharacterOutfit(
   character: Character,
   outfitName: string,
-): { portraitAssetId: string | null; expressionAssets: Record<string, string>; appearance: string } {
+): { name: string; portraitAssetId: string | null; expressionAssets: Record<string, string>; appearance: string } {
   const outfit = character.outfits[outfitName];
   if (!outfit) {
     return {
+      name: outfitName,
       portraitAssetId: character.portraitAssetId,
       expressionAssets: { ...character.expressionAssets },
       appearance: character.appearance,
     };
   }
   return {
+    name: outfitName,
     portraitAssetId: outfit.portraitAssetId ?? character.portraitAssetId,
     expressionAssets: { ...character.expressionAssets, ...outfit.expressionAssets },
     appearance: outfit.appearance || character.appearance,

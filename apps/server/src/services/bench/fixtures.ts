@@ -361,6 +361,8 @@ export function fixtureContext(opts: FixtureContextOptions = {}): PromptContext 
     guardedness: character.guardedness,
     turnVerdict: opts.turnVerdict ?? null,
     firstMeeting: opts.firstMeeting ?? false,
+    npcPartners: [],
+    activeOutfit: null,
   };
 }
 

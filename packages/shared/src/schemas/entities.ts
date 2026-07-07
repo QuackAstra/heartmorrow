@@ -44,6 +44,9 @@ export const LocationSchema = z.object({
   /** Optional uploaded photo for this venue (an Asset id). Shown in the date
    *  location picker and the date scene. Null = use the generic placeholder. */
   imageAssetId: id.nullable().default(null),
+  /** Which outfit (from the world's outfitDefinitions) suits this venue best.
+   *  Null = no preference — characters use their default outfit. */
+  outfitPreference: z.string().nullable().default(null),
 });
 export type Location = z.infer<typeof LocationSchema>;
 
@@ -94,6 +97,8 @@ export const WorldSchema = z.object({
   featureFlags: FeatureFlagsSchema.default({}),
   /** Casino limits when `featureFlags.gambling` is on (per-bet + per-day caps). */
   gamblingConfig: GamblingConfigSchema.default({}),
+  /** Outfit names available in this world. Characters can claim any subset. */
+  outfitDefinitions: z.array(z.string()).default([]),
   createdAt: ts,
   updatedAt: ts,
 });
@@ -122,6 +127,22 @@ export const WorldNoteSchema = z.object({
   updatedAt: ts,
 });
 export type WorldNote = z.infer<typeof WorldNoteSchema>;
+
+/**
+ * One outfit a character can wear. The default outfit = the character's base
+ * appearance / portraitAssetId / expressionAssets (not stored in `outfits`).
+ */
+export const OutfitStateSchema = z.object({
+  name: z.string().min(1),
+  /** Text description of how they look in this outfit. */
+  appearance: z.string().default(''),
+  /** Outfit-specific portrait image (falls back to default portrait when null). */
+  portraitAssetId: id.nullable().default(null),
+  /** Outfit-specific expression -> asset id map. Falls back to the default outfit's
+   *  expression when this outfit has no image for a given expression label. */
+  expressionAssets: z.record(z.string(), z.string()).default({}),
+});
+export type OutfitState = z.infer<typeof OutfitStateSchema>;
 
 // --- Character --------------------------------------------------------------
 
@@ -186,6 +207,8 @@ export const CharacterSchema = z.object({
   portraitAssetId: id.nullable().default(null),
   /** expression label -> asset id (e.g. { happy: "asset-1", sad: "asset-2" }). */
   expressionAssets: z.record(z.string(), z.string()).default({}),
+  /** Non-default outfit states keyed by outfit name (from the world's outfitDefinitions). */
+  outfits: z.record(z.string(), OutfitStateSchema).default({}),
   createdAt: ts,
   updatedAt: ts,
 });
@@ -275,6 +298,10 @@ export const AssetSchema = z.object({
   altText: z.string().default(''),
   tags: z.array(z.string()).default([]),
   metadata: MetadataSchema.default({}),
+  /** FK to character — set when this asset belongs to a specific character. */
+  characterId: id.nullable().default(null),
+  /** Logical reference to a location (no FK constraint — locations are JSON-in-world). */
+  locationId: id.nullable().default(null),
   createdAt: ts,
 });
 export type Asset = z.infer<typeof AssetSchema>;

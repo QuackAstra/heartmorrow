@@ -647,6 +647,8 @@ export const ProfileGenerationSchema = z.object({
   physicalDislikes: z.array(z.string().min(1).max(GEN_TEXT.label)).max(8).default([]),
   insecurities: z.array(z.string().min(1).max(GEN_TEXT.label)).max(8).default([]),
   quirks: z.array(z.string().min(1).max(GEN_TEXT.label)).max(8).default([]),
+  /** LLM-generated appearance description for each outfit (keyed by world's outfitDefinitions). */
+  outfitAppearances: z.record(z.string(), z.string()).default({}),
 });
 export type ProfileGeneration = z.infer<typeof ProfileGenerationSchema>;
 
@@ -703,6 +705,9 @@ export const CharacterTemplateGenerationSchema = z.object({
   physicalDislikes: z.array(z.string()).catch([]),
   insecurities: z.array(z.string()).catch([]),
   quirks: z.array(z.string()).catch([]),
+  /** LLM-generated appearance description for each outfit (keyed by world's outfitDefinitions).
+   *  Uses `.catch({})` so an off-list or missing field doesn't reject the whole parse. */
+  outfitAppearances: z.record(z.string(), z.string()).catch({}),
   datingStats: LooseDatingStatsSchema,
   /** How guarded/slow-to-warm they are (0..100); server clamps. Off-value → default. */
   guardedness: z.number().catch(GUARDEDNESS_DEFAULT),

@@ -218,6 +218,12 @@ export const AssetUploadFieldsSchema = z.object({
   type: AssetTypeSchema.default('other'),
   altText: z.string().max(300).optional(),
   tags: z.string().optional(), // comma-separated; parsed server-side
+  /** Scope this asset to a specific character. */
+  characterId: z.string().optional(),
+  /** Scope this asset to a specific location. */
+  locationId: z.string().optional(),
+  /** When uploading to a character, target a specific outfit by name. */
+  outfitName: z.string().optional(),
 });
 export type AssetUploadFields = z.infer<typeof AssetUploadFieldsSchema>;
 

@@ -821,4 +821,19 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
     ddl: `ALTER TABLE assets ADD COLUMN location_id TEXT;
           CREATE INDEX IF NOT EXISTS idx_assets_location ON assets(location_id)`,
   },
+  // --- Image Storage Refactor (Slice 3): outfits + gallery support ---------
+  {
+    // JSON blob — Record<string, OutfitState>. Default '{}' so legacy characters
+    // (pre-migration) remain outfit-free with zero migration cost.
+    table: 'characters',
+    column: 'outfits',
+    ddl: `ALTER TABLE characters ADD COLUMN outfits TEXT NOT NULL DEFAULT '{}'`,
+  },
+  {
+    // JSON array of outfit names the world supports (e.g. ['Casual', 'Formal']).
+    // Default '[]' so legacy worlds are unaffected.
+    table: 'worlds',
+    column: 'outfit_definitions',
+    ddl: `ALTER TABLE worlds ADD COLUMN outfit_definitions TEXT NOT NULL DEFAULT '[]'`,
+  },
 ];
